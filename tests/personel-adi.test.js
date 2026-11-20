@@ -51,7 +51,7 @@ is(CROWN.canonicalStaff('Lissa'), 'Lissa', 'a real name returns itself');
 is(CROWN.isPhantomStaff('Manager'), true, '"Manager" is named as a phantom');
 is(CROWN.isPhantomStaff('Saeideh'), false, 'Saeideh is not a phantom — she is a real person');
 is(CROWN.knownStaff('Saeideh'), true, '…and she is now IN the roster, with a leftOn, so her June work is just June work');
-is(CROWN.rosterOn('2026-06-14').some(o => o.name === 'Saeideh'), true, 'she is on the roster the day she did the ₺3.500 job');
+is(CROWN.rosterOn('2026-06-14').some(o => o.name === 'Saeideh'), false, 'she is NOT on the roster in June — joinedOn 14 Kasım 2026 holds one spell, so the ₺3.500 day has no column (the money screens never ask rosterOn)');
 is(CROWN.rosterOn('2026-11-06').some(o => o.name === 'Saeideh'), false, '…and on no day since she left — no column, anywhere');
 
 console.log('2. the three buckets');
@@ -122,7 +122,7 @@ console.log('4. the door on the save button');
 
 console.log('5. a ghost can no longer take the message');
 ok(/function rdWaOffRoster\(a\)\{/.test(html), 'the reminder code knows what a ghost is');
-ok(/a\.status!=='cancelled' && !rdWaOffRoster\(a\) && rdWaDayOf\(a\)===dayISO/.test(html),
+ok(/rdWaDayOf\(a\)===dayISO && a\.status!=='cancelled' && !rdWaOffRoster\(a\)/.test(html),
    'and leaves it out of the visit group entirely — it can neither carry nor swallow');
 {
   const g = html.slice(html.indexOf('function rdWaOffRoster(a){'), html.indexOf('// The visit `of` belongs to'));

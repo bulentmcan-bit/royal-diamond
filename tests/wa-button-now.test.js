@@ -20,9 +20,11 @@ const is = (got, want, label) => {
 };
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const grab = name => {
-  const one = new RegExp('\\n(const ' + name + ' = [^\\n]*;)\\n').exec(html);
+  // \r?\n throughout: the working index.html is CRLF on the salon's laptop and
+  // LF in the repository, and both must pass.
+  const one = new RegExp('\\r?\\n(const ' + name + ' = [^\\r\\n]*;)\\r?\\n').exec(html);
   if (one) return one[1];
-  const m = new RegExp('\\n(function ' + name + '\\b[\\s\\S]*?\\n\\}\\n)').exec(html);
+  const m = new RegExp('\\r?\\n(function ' + name + '\\b[\\s\\S]*?\\r?\\n\\}\\r?\\n)').exec(html);
   if (!m) throw new Error('missing ' + name);
   return m[1];
 };

@@ -442,9 +442,9 @@ function makeDevice() {
       is(h.includes('09:00') && h.includes('14:00'), true, 'free starts offered — a CANCELLED booking blocks nothing');
       is(h[0], '08:00', 'the ladder starts at opening, 08:00');
       is(h.includes('09:30') || h.includes('11:30'), false, 'no half-hour start before 17:30 — a 60-minute job there would strand the hour after it');
-      is(h.includes('17:30') && h.includes('18:00'), true, 'from 17:30 the half hour is offered again — at the end of the day it strands nothing');
+      is([h.includes('17:30'), h.includes('18:00')], [false, true], 'no 17:30 either — lateHalfFrom is off since 2 Kasım 2026, the ladder is whole hours to 18:00');
       is(h.includes('18:30'), false, 'the last start is 18:00');
-      is(h.length, 11, '12 rungs on the ladder, one taken by her 10:00');
+      is(h.length, 10, '11 rungs on the ladder, one taken by her 10:00');
       const he = vm.runInContext('__free("Helen","2026-09-03",60)', d.ctx);
       is(he.includes('09:00'), false, 'Helen loses her booked 09:00');
       is(he.includes('09:30'), false, 'Helen is on the same ladder — no half-hour starts before 17:30');

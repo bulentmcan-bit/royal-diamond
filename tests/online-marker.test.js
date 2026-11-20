@@ -35,7 +35,10 @@ class FrozenDate extends Date {
   constructor(...a){ if(!a.length) super(FIXED.getTime()); else super(...a); }
   static now(){ return FIXED.getTime(); }
 }
-const ctx={ Date: FrozenDate, String, Number, Object, console }; vm.createContext(ctx);
+/* `window` is a bare stub. Since 31 Ekim 2026 (793d93a) the slice lifted below
+   also holds `window.rdApptsShowAll = …`, which only needs somewhere to land;
+   nothing this test checks goes through it. */
+const ctx={ Date: FrozenDate, String, Number, Object, console, window: {} }; vm.createContext(ctx);
 vm.runInContext(html.slice(a,b) + '\n;__x={mark:rdOnlineMark,tally:rdOnlineTally};', ctx);
 const api=ctx.__x;
 

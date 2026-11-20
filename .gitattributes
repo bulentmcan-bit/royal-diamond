@@ -10,14 +10,22 @@
 #                     the beginning and every edit written against it assumes
 #                     so.
 #
-# `* -text` switches the rewriting off for the whole repository, so files
-# arrive and leave exactly as they were committed. The line under it then
-# pins crown-config.js to LF regardless, so a checkout, a branch switch or a
-# fresh clone cannot quietly flip it.
+# CORRECTED 20 Kasım 2026. This file first said `* -text`, which switches the
+# conversion off altogether. That was wrong for this repository: everything
+# in it is STORED with LF, and index.html, the tests, the worker and a dozen
+# other files are CRLF only in the laptop's working copy. With conversion
+# off, the next commit of any of them would have rewritten every line as
+# CRLF — a six-line change to two tests showed up as 2.380 lines.
+#
+# `* text=auto` keeps the repository LF whatever the working copy holds.
+# The two lines under it pin the working copy of the two files that care:
+# crown-config.js is LF on disk, index.html is CRLF on disk, and a checkout,
+# a branch switch or a fresh clone cannot quietly flip either.
 #
 # tests/ekstra-gun.test.js checks crown-config.js for carriage returns on
 # every run, so if this ever stops working the tests say so before a deploy
 # does.
 
-* -text
+* text=auto
 crown-config.js text eol=lf
+index.html text eol=crlf

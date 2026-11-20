@@ -198,7 +198,7 @@ console.log('3. skilledOn / fillOrderOn — and the day-by-day roster under work
      her commission history are all read from it — but she is off the wall and
      off the roster from 23 Ekim. Her old days keep her exactly as they were,
      which is the whole point of leftOn being a date rather than a delete. */
-  is(C.operators.filter(o => !o.hiddenOnBoard).map(o => o.key), ['helen', 'lissa'], 'on the wall today: Helen and Lissa — Zara, Beyhan and Hannah hidden');
+  is(C.operators.filter(o => !o.hiddenOnBoard).map(o => o.key), ['helen', 'lissa', 'haley'], 'on the wall today: Helen, Lissa and Haley — Emma, Zara, Beyhan, Hannah and Saeideh hidden');
   is(C.operators.find(o => o.key === 'hannah').leftOn, '2026-10-23', 'Hannah is marked as having left, the day after her last one');
   is(C.rosterOn('2026-10-22').map(o => o.key).indexOf('hannah') !== -1, true, 'her last working day still lists her — history is untouched');
   is(C.rosterOn('2026-10-23').map(o => o.key).indexOf('hannah'), -1, 'from the next day she is not offered to anyone, anywhere');

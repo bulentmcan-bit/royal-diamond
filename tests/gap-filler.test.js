@@ -153,7 +153,7 @@ console.log('1. the settings');
   is(cfg.fillOrderOn('2026-09-14').map(o => o.key), ['hannah', 'lissa', 'helen', 'zara'], 'on a Monday: Hannah, Lissa, Helen, then Zara; Beyhan is off Mondays');
   is(cfg.fillOrderOn('2026-09-17').map(o => o.key), ['hannah', 'lissa', 'helen', 'zara', 'beyhan'], 'on a Thursday: all five');
   is(cfg.fillOrderOn('2026-09-16').map(o => o.key), ['hannah', 'lissa', 'helen'], 'on a Wednesday: the three');
-  is(cfg.ladder[0] + '-' + cfg.ladder[cfg.ladder.length - 1] + '/' + cfg.ladder.length, '480-1080/12', 'the start ladder: 08:00 … 18:00, 12 rungs');
+  is(cfg.ladder[0] + '-' + cfg.ladder[cfg.ladder.length - 1] + '/' + cfg.ladder.length, '480-1080/11', 'the start ladder: 08:00 … 18:00, 11 rungs — whole hours only, no 17:30 since 2 Kasım 2026');
   // the safe way round for a broken config
   const bad = api.gfConfig(Object.assign({}, C, { gapFill: { dryRun: 'no', enabled: 'yes', dailyCap: 'lots' } }));
   is([bad.gap.dryRun, bad.gap.enabled, bad.gap.dailyCap], [true, true, 0], 'nonsense dryRun stays ON, nonsense cap is 0 — nothing sent, never 25');

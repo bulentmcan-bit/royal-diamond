@@ -24,7 +24,9 @@ function is(got, want, label) {
 }
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const cut = (from, to) => { const a = html.indexOf(from); const b = html.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not found: ' + from); return html.slice(a, b); };
-const norm = cut('const rdNorm = s =>', '\n\n');
+// Up to the first blank line — \r?\n, because the working index.html is CRLF
+// on the salon's laptop and LF in the repository, and both must pass.
+const norm = (m => { if (!m) throw new Error('not found: const rdNorm = s =>'); return m[0]; })(/const rdNorm = s =>[\s\S]*?(?=\r?\n\r?\n)/.exec(html));
 const issue = cut('function _phoneIssue(p){', 'function phoneCleanupToggle(){');
 const plan = cut('function _rdCleanPhoneKey(p){', 'let _rdCleanPlan=null;');
 const merge = cut('function rdCleanMergeGroup(g){', 'function rdCleanMergeRun(){');
