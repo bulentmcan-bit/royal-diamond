@@ -1,0 +1,23 @@
+# Line endings, pinned — because git on the salon's laptop runs with
+# core.autocrlf=true and will happily rewrite a working copy the next time it
+# touches one. Two files here care, and both have cost a deploy before:
+#
+#   crown-config.js   LF ONLY. The Cloudflare worker bundles this file at
+#                     deploy, every patch written against it assumes LF, and
+#                     a carriage return that creeps in has to be taken back
+#                     out by hand before anything will go out clean.
+#   index.html        CRLF, and the same in reverse — it has been CRLF since
+#                     the beginning and every edit written against it assumes
+#                     so.
+#
+# `* -text` switches the rewriting off for the whole repository, so files
+# arrive and leave exactly as they were committed. The line under it then
+# pins crown-config.js to LF regardless, so a checkout, a branch switch or a
+# fresh clone cannot quietly flip it.
+#
+# tests/ekstra-gun.test.js checks crown-config.js for carriage returns on
+# every run, so if this ever stops working the tests say so before a deploy
+# does.
+
+* -text
+crown-config.js text eol=lf
