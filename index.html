@@ -6001,7 +6001,8 @@ var RD_KDV_FIXED = 60000;
     costs.starFlat = 550;    costs.starFlatCur = 'GBP';
     costs.rent = 750;        costs.rentCur = 'GBP';
     costs.utils = 25000;     costs.utilsCur = 'TRY';
-    costs.supplies = 1000;   costs.suppliesCur = 'USD';
+    // Tirnak malzeme $1.000 -> $500, 1 Aralik 2026, sahibinin sozuyle.
+    costs.supplies = 500;    costs.suppliesCur = 'USD';
     costs.other = 1460;      costs.otherCur = 'USD';
     costs.staffCount = 6;
     if(!costs.extraStaff) costs.extraStaff = {};
@@ -9617,7 +9618,7 @@ function renderHelenBreakdown(c, total){
   html += row('Lojman (Accommodation)',helenAccom, '£550 × ₺'+gbp.toFixed(2),   'var(--orange)');
   html += row('Shop Rent',            rent,       '£750 × ₺'+gbp.toFixed(2),   'var(--orange)');
   html += row('Utilities',            utils,      '₺25,000',                    'var(--orange)');
-  html += row('Business Supplies',    supplies,   '$1,000 × ₺'+usd.toFixed(2), 'var(--orange)');
+  html += row('Business Supplies',    supplies,   '$500 × ₺'+usd.toFixed(2),   'var(--orange)');
   html += row('National Insurance ×4',ni,         '$1,460 × ₺'+usd.toFixed(2), 'var(--orange)');
   html += row('Beverages',            bev,        '£150 × ₺'+gbp.toFixed(2),   'var(--orange)');
   html += row('Social Media',         socmed,     '₺15,000',                    'var(--orange)');
@@ -19171,7 +19172,7 @@ let mCosts = {
   starFlat:550,    starFlatCur:'GBP',  // Helen accommodation £550 (business expense)
   rent:750,        rentCur:'GBP',      // Shop rent £750
   utils:25000,     utilsCur:'TRY',     // Utilities ₺25,000
-  supplies:1000,   suppliesCur:'USD',  // Business supplies $1,000
+  supplies:500,    suppliesCur:'USD',  // Tırnak malzeme $500 (was $1,000 to 1 Ara 2026)
   other:1460,      otherCur:'USD',     // National Insurance $1,460 (4 people)
   vat:5, tax:15,
   staffCount:6,
@@ -19317,7 +19318,7 @@ function mGetCalc(rev, viewMonth){
   // Fixed costs
   const fixedTRY = Math.round(750  * gbp)   // Kira £750
                  + 25000                     // Fatura ₺25,000
-                 + Math.round(1000 * usd)   // Malzeme $1,000
+                 + Math.round(500  * usd)   // Malzeme $500
                  + Math.round(1460 * usd);  // Sigorta $1,460
 
   // Tech commissions from history
@@ -19403,7 +19404,7 @@ function mInitCosts(){
   mCosts.starFlat = 550;    mCosts.starFlatCur = 'GBP';
   mCosts.rent = 750;        mCosts.rentCur = 'GBP';
   mCosts.utils = 25000;     mCosts.utilsCur = 'TRY';
-  mCosts.supplies = 1000;   mCosts.suppliesCur = 'USD';
+  mCosts.supplies = 500;    mCosts.suppliesCur = 'USD';
   mCosts.other = 1460;      mCosts.otherCur = 'USD';
   mCosts.staffCount = 6;
   mCosts.extraStaff    = {2:150,   3:15000, 4:1000,  5:1300,  6:60000, 7:10000};
