@@ -19477,7 +19477,7 @@ function mRenderOtherStaffInputs(){
   for(let i=2;i<=mCosts.staffCount+1;i++){
     const cur = mCosts.extraStaffCur[i]||'USD';
     const g=document.createElement('div'); g.className='m-cost-group';
-    const staffNames={2:'İçecekler (Beverages)',3:'Sosyal Medya',4:'Hannah — Salary',5:'Lissa — Salary',6:'Nihal — Salary',7:'Helen — Glyn (Sosyal Medya)'};
+    const staffNames={2:'İçecekler (Beverages)',3:'Sosyal Medya',4:'Haley — Salary',5:'Lissa — Salary',6:'Nihal — Salary',7:'Helen — Glyn (Sosyal Medya)'};
     g.innerHTML=`<div class="m-cost-label">${staffNames[i]||('Staff '+i+' — Salary')}</div>
       <div class="m-cost-inp-row">
         <input class="m-cost-inp" type="number" id="mc-tech${i}" value="${mCosts.extraStaff[i]||0}" placeholder="0"
