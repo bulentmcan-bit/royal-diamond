@@ -5346,9 +5346,17 @@ p, span, div, label, h1, h2, h3, h4 {
               </div>
               <div class="m-cost-try" id="mc-other-try"></div>
             </div>
+            <!-- KDV is no longer a percentage of revenue: it is a flat monthly
+                 figure, carried in Toplam Giderler (RD_KDV_FIXED). This box is
+                 left in place so a saved value is not lost, but nothing reads
+                 it any more -- typing in it changes no figure on this page.
+                 Disabled rather than deleted, so nobody fills it in and then
+                 wonders why the break-even did not move. -->
             <div class="m-cost-group">
-              <div class="m-cost-label">KDV Oranı (%)</div>
-              <input class="m-cost-inp" type="number" id="mc-vat" value="5" placeholder="5" step="0.5">
+              <div class="m-cost-label">KDV — sabit aylık tutar</div>
+              <input class="m-cost-inp" type="text" id="mc-vat" value="5" disabled
+                     style="opacity:.55;" title="KDV artık giderlerde sabit ₺60.000 olarak duruyor">
+              <div style="font-size:0.66rem;color:var(--muted);margin-top:3px;">₺60.000 · giderlere dahil</div>
             </div>
             <div class="m-cost-group">
               <div class="m-cost-label">Gelir Vergisi (%)</div>
@@ -5965,6 +5973,22 @@ function rdStarSal(ym){
   return RD_STAR_SAL[RD_STAR_SAL.length - 1].usd;
 }
 
+/* ── KDV: A FIXED MONTHLY AMOUNT, NOT A PERCENTAGE ───────────────────────
+   1 Aralik 2026, the owner's decision: "can we just make a fixed amount of
+   kdv 60.000". Until now the page worked KDV out as 5% embedded in revenue
+   (rev x 5/105). On Kasim 2026's 768.590 TL of completed work that gave
+   36.599 TL -- roughly 23.400 TL BELOW what is actually paid every month.
+
+   The figure now sits in TOPLAM GIDERLER and is inside the break-even, the
+   same as rent or wages. Nothing is taken off a second time after
+   break-even: mGetCalc's vatDue and bonusVat are both zero for that reason.
+   COUNTING IT TWICE would overstate the break-even by 60.000 TL and cut both
+   the salon's net profit and Helen's 25% bonus by the same amount again, so
+   this constant is the ONE place the number is written. Change it here and
+   the expenses grid, the break-even, the net profit and Helen's bonus all
+   follow together. */
+var RD_KDV_FIXED = 60000;
+
 // FORCE RESET — fix corrupted commissions AND tax rates
 (function(){
   try {
@@ -5987,7 +6011,10 @@ function rdStarSal(ym){
     // Glyn's ₺10,000 in slot 7. The two together are the budget — raise one and
     // lower the other, or the salon pays more than it meant to.
     costs.extraStaff[3] = 15000;  costs.extraStaffCur[3] = 'TRY';   // Social Media (₺25,000 budget less Glyn's ₺10,000)
-    costs.extraStaff[4] = 1300;   costs.extraStaffCur[4] = 'USD';   // Hannah
+    // Hannah ayrildi; slot 4 artik Haley -- aylik $1.000, 1 Aralik 2026'da
+    // sahibinin sozuyle. Buraya yazmak, Hannah'nin eski $1.300'unu hala
+    // tasiyan cihazlarda da ustune yazar, yani o rakam hicbir yerde kalmaz.
+    costs.extraStaff[4] = 1000;   costs.extraStaffCur[4] = 'USD';   // Haley (Hannah'nin yerine)
     costs.extraStaff[5] = 1300;   costs.extraStaffCur[5] = 'USD';   // Lissa
     costs.extraStaff[6] = 60000;  costs.extraStaffCur[6] = 'TRY';   // Nihal
     // Slot 7 was Zebo's ₺52,000 and is now Glyn's ₺10,000 — paid through
@@ -9544,7 +9571,7 @@ function renderHelenBreakdown(c, total){
   const usd = mRates.USD, gbp = mRates.GBP;
   const helenSal   = rdStarSal(mViewMonth||mCurrentMonth()) * usd;
   const helenAccom = mCosts.starFlat  * gbp;
-  const hannahSal  = (mCosts.extraStaff[4]||0) * usd;
+  const haleySal   = (mCosts.extraStaff[4]||0) * usd;
   const lissaSal   = (mCosts.extraStaff[5]||0) * usd;
   const nihalSal   = (mCosts.extraStaff[6]||0);
   const rent       = mCosts.rent      * gbp;
@@ -9555,7 +9582,8 @@ function renderHelenBreakdown(c, total){
   const socmed     = (mCosts.extraStaff[3]||0);
   const glynSal    = (mCosts.extraStaff[7]||0);
 
-  const totalExpenses = helenSal+helenAccom+hannahSal+lissaSal+nihalSal+rent+utils+supplies+ni+bev+socmed+glynSal;
+  const kdvFix        = RD_KDV_FIXED;   // KDV -- sabit aylik tutar, gidere dahil
+  const totalExpenses = helenSal+helenAccom+haleySal+lissaSal+nihalSal+rent+utils+supplies+ni+bev+socmed+glynSal+kdvFix;
 
   // Tech comms from history — cancelled jobs excluded
   const ym = mViewMonth||mCurrentMonth();
@@ -9565,7 +9593,7 @@ function renderHelenBreakdown(c, total){
   // Use IDENTICAL formula to P&L cards
   const breakeven = totalExpenses + totalComms;
   const above     = Math.max(0, total - breakeven);
-  const kdv       = Math.round(total * 5 / 105);        // KDV 5% embedded in gross
+  const kdv       = 0;                                  // KDV is in the expenses above, as a flat ₺60.000
   const vergi     = Math.round(total * 0.10);           // Vergi 10% of gross revenue
   const netFinal  = Math.max(0, above - kdv - vergi);
   const bonus     = Math.round(netFinal * 0.25);
@@ -9580,7 +9608,7 @@ function renderHelenBreakdown(c, total){
   // Salaries
   html += divider('Staff Salaries');
   html += row('Helen — Salary',       helenSal,   '$2,000 × ₺'+usd.toFixed(2), 'var(--blue)');
-  html += row('Hannah — Salary',      hannahSal,  '$1,300 × ₺'+usd.toFixed(2), 'var(--mint)');
+  html += row('Haley — Salary',       haleySal,   '$1,000 × ₺'+usd.toFixed(2), 'var(--mint)');
   html += row('Lissa — Salary',       lissaSal,   '$1,300 × ₺'+usd.toFixed(2), 'var(--mint)');
   html += row('Nihal — Salary',       nihalSal,   '₺60,000',                    'var(--mint)');
 
@@ -9594,6 +9622,7 @@ function renderHelenBreakdown(c, total){
   html += row('Beverages',            bev,        '£150 × ₺'+gbp.toFixed(2),   'var(--orange)');
   html += row('Social Media',         socmed,     '₺15,000',                    'var(--orange)');
   html += row('Helen — Glyn (Sosyal Medya)', glynSal, '₺10,000 · bütçe ₺25,000', 'var(--orange)');
+  html += row('KDV (sabit)',          kdvFix,     'aylık sabit tutar',          'var(--red)');
 
   // Total expenses
   html += '<div style="display:flex;justify-content:space-between;padding:10px 14px;background:rgba(0,0,0,0.2);border-top:1px solid var(--border);">';
@@ -9613,7 +9642,6 @@ function renderHelenBreakdown(c, total){
 
   // KDV & Vergi
   html += divider('Tax Deductions');
-  html += row('KDV — 5% on Revenue',  kdv,    mCosts.vat+'% × ₺'+total.toLocaleString('tr-TR'), 'var(--gold)');
   html += row('Vergi — 10% of Gross Revenue', vergi, '10% × ₺'+total.toLocaleString('tr-TR'), 'var(--gold)');
 
   // NET PROFIT
@@ -19147,9 +19175,10 @@ let mCosts = {
   other:1460,      otherCur:'USD',     // National Insurance $1,460 (4 people)
   vat:5, tax:15,
   staffCount:6,
-  // extraStaff slots: 2=Beverages, 3=SocialMedia, 4=Hannah, 5=Lissa, 6=Nihal,
+  // extraStaff slots: 2=Beverages, 3=SocialMedia, 4=Haley, 5=Lissa, 6=Nihal,
   //                   7=Helen/Glyn (sosyal medya, paid through Helen)
-  extraStaff:   {2:150,   3:15000, 4:1300,  5:1300,  6:60000, 7:10000},
+  // Slot 4 was Hannah at $1,300 and is Haley at $1,000 from 1 Aralik 2026.
+  extraStaff:   {2:150,   3:15000, 4:1000,  5:1300,  6:60000, 7:10000},
   extraStaffCur:{2:'GBP', 3:'TRY', 4:'USD', 5:'USD', 6:'TRY', 7:'TRY'},
 };
 
@@ -19277,13 +19306,13 @@ function mGetCalc(rev, viewMonth){
   // Staff costs
   const starSalTRY  = Math.round(rdStarSal(viewMonth) * usd);   // Helen — $2,000, $2,500 from Ekim 2026
   const starFlatTRY = Math.round(550  * gbp);   // Lojman £550
-  const hannahSal   = Math.round(1300 * usd);   // Hannah $1,300
+  const haleySal    = Math.round(1000 * usd);   // Haley $1,000 (Hannah'nin yerine, 1 Ara 2026)
   const lissaSal    = Math.round(1300 * usd);   // Lissa $1,300
   const nihalSal    = 60000;                     // Nihal ₺60,000
   const beverages   = Math.round(150  * gbp);   // İçecekler £150
   const socialMedia = 15000;                     // Sosyal Medya ₺15,000  ┐ ₺25,000
   const glynSal     = 10000;                     // Helen — Glyn ₺10,000    ┘ budget
-  const totalStaff  = starSalTRY + starFlatTRY + hannahSal + lissaSal + nihalSal + beverages + socialMedia + glynSal;
+  const totalStaff  = starSalTRY + starFlatTRY + haleySal + lissaSal + nihalSal + beverages + socialMedia + glynSal;
 
   // Fixed costs
   const fixedTRY = Math.round(750  * gbp)   // Kira £750
@@ -19302,15 +19331,19 @@ function mGetCalc(rev, viewMonth){
     techCommTotal = Object.keys(_tc).reduce(function(s,k){ return s+_tc[k]; }, 0);
   }
 
-  // Breakeven = all costs combined
-  const breakeven = totalStaff + fixedTRY + techCommTotal;
+  // Breakeven = all costs combined. KDV is one of them now -- a flat
+  // RD_KDV_FIXED a month, carried here and nowhere else (see the note on the
+  // constant). The expenses grid adds the same line, so the two agree.
+  const breakeven = totalStaff + fixedTRY + RD_KDV_FIXED + techCommTotal;
   const above     = Math.max(0, rev - breakeven);
 
   // After breakeven
   const afterBreakeven = rev - breakeven;
 
-  // KDV 5% embedded in revenue
-  const vatDue = rev > 0 ? Math.round(rev * 5 / 105) : 0;
+  // KDV is already paid for, inside break-even, as a flat RD_KDV_FIXED. The
+  // old 5%-of-revenue deduction is gone: taking it off here as well would
+  // charge the salon for the same tax twice.
+  const vatDue = 0;
 
   // Vergi 10% of gross revenue
   const taxDue = rev > 0 ? Math.round(rev * 0.10) : 0;
@@ -19324,19 +19357,19 @@ function mGetCalc(rev, viewMonth){
   const ex           = rdBonusExcluded(ym);
   const bonusRev     = Math.max(0, rev - ex.rev);
   const bonusAfter   = bonusRev - (breakeven - ex.comm);
-  const bonusVat     = bonusRev > 0 ? Math.round(bonusRev * 5 / 105) : 0;
+  const bonusVat     = 0;   // KDV is in break-even already -- see RD_KDV_FIXED
   const bonusTax     = bonusRev > 0 ? Math.round(bonusRev * 0.10) : 0;
   const bonusNet     = Math.max(0, bonusAfter - bonusVat - bonusTax);
   const comm         = Math.round(bonusNet * 0.25);
   const finalProfit  = netAfterAll - comm;
 
-  return {breakeven, above, comm, profit: afterBreakeven, vatDue, taxDue,
+  return {breakeven, above, comm, profit: afterBreakeven, vatDue, taxDue, kdvFixed: RD_KDV_FIXED,
     finalProfit, netAfterAll,
     bonusRev, bonusNet, excludedRev: ex.rev, excludedComm: ex.comm,
     starBase: starSalTRY + starFlatTRY,
     starTotal: starSalTRY + glynSal + comm,
     starSalTRY, starFlatTRY, glynSal,
-    extraStaffTotal: hannahSal + lissaSal + nihalSal + beverages + socialMedia + glynSal,
+    extraStaffTotal: haleySal + lissaSal + nihalSal + beverages + socialMedia + glynSal,
     totalStaff, fixed: fixedTRY,
     techCommTotal};
 }
@@ -19373,7 +19406,7 @@ function mInitCosts(){
   mCosts.supplies = 1000;   mCosts.suppliesCur = 'USD';
   mCosts.other = 1460;      mCosts.otherCur = 'USD';
   mCosts.staffCount = 6;
-  mCosts.extraStaff    = {2:150,   3:15000, 4:1300,  5:1300,  6:60000, 7:10000};
+  mCosts.extraStaff    = {2:150,   3:15000, 4:1000,  5:1300,  6:60000, 7:10000};
   mCosts.extraStaffCur = {2:'GBP', 3:'TRY', 4:'USD', 5:'USD', 6:'TRY', 7:'TRY'};
   localStorage.setItem(MONTHLY_COSTS_KEY, JSON.stringify(mCosts));
   syncPush('rdns_monthly_costs_v3', JSON.parse(localStorage.getItem(MONTHLY_COSTS_KEY)||'{}'));
@@ -19391,7 +19424,10 @@ function mSaveCosts(){
     if(inp) mCosts[k] = parseFloat(inp.value)||0;
     if(sel) mCosts[k+'Cur'] = sel.value;
   });
-  mCosts.vat = parseFloat(document.getElementById('mc-vat').value)||0;
+  // The KDV box is disabled and read by nothing -- kept only so an older
+  // saved value survives a save. See RD_KDV_FIXED for the figure in use.
+  var _vatEl = document.getElementById('mc-vat');
+  mCosts.vat = _vatEl ? (parseFloat(_vatEl.value)||0) : (mCosts.vat||0);
   mCosts.tax = parseFloat(document.getElementById('mc-tax').value)||0;
   for(let i=2;i<=mCosts.staffCount+1;i++){
     const inp = document.getElementById('mc-tech'+i);
@@ -19551,10 +19587,11 @@ function mRenderOutgoings(){
     {label:'National Insurance (4×)', amount:mCosts.other,     cur:mCosts.otherCur,     col:'var(--orange)'},
     {label:'Beverages',               amount:mCosts.extraStaff[2]||0, cur:mCosts.extraStaffCur[2]||'GBP', col:'var(--orange)'},
     {label:'Social Media',            amount:mCosts.extraStaff[3]||0, cur:mCosts.extraStaffCur[3]||'TRY', col:'var(--orange)'},
-    {label:'Hannah — Salary',         amount:mCosts.extraStaff[4]||0, cur:mCosts.extraStaffCur[4]||'USD', col:'var(--mint)'},
+    {label:'Haley — Salary',          amount:mCosts.extraStaff[4]||0, cur:mCosts.extraStaffCur[4]||'USD', col:'var(--mint)'},
     {label:'Lissa — Salary',          amount:mCosts.extraStaff[5]||0, cur:mCosts.extraStaffCur[5]||'USD', col:'var(--mint)'},
     {label:'Nihal — Salary',          amount:mCosts.extraStaff[6]||0, cur:mCosts.extraStaffCur[6]||'TRY', col:'var(--mint)'},
     {label:'Helen — Glyn (Sosyal Medya)', amount:mCosts.extraStaff[7]||0, cur:mCosts.extraStaffCur[7]||'TRY', col:'var(--orange)'},
+    {label:'KDV (sabit / aylık)',     amount:RD_KDV_FIXED,            cur:'TRY',                          col:'var(--red)'},
   ];
 
   const grand = lines.reduce((s,l)=>s+mToTRY(l.amount,l.cur),0);
@@ -19643,13 +19680,13 @@ function renderMonthly(){
   if(cardsEl){
     // Individual salary cards — fixed labels matching mCosts slots
     // Hannah & Lissa total boxes (salary + commission)
-    const hannahSalTRY = mToTRY(mCosts.extraStaff[4]||0, mCosts.extraStaffCur[4]||'USD');
+    const haleySalTRY  = mToTRY(mCosts.extraStaff[4]||0, mCosts.extraStaffCur[4]||'USD');
     const lissaSalTRY  = mToTRY(mCosts.extraStaff[5]||0, mCosts.extraStaffCur[5]||'USD');
-    const hannahTotal  = hannahSalTRY + (techComms['Hannah']||0) - (techDeds['Hannah']||0);
+    const hannahTotal  = (techComms['Hannah']||0) - (techDeds['Hannah']||0);   // ayrildi: maas yok, yalniz gecmis komisyonu
     const lissaTotal   = lissaSalTRY  + (techComms['Lissa']||0)  - (techDeds['Lissa']||0);
 
     const salaryCards = [
-      {l:'Hannah — Salary', v:mFmtTRY(hannahSalTRY)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtCur(mCosts.extraStaff[4]||0,mCosts.extraStaffCur[4]||'USD')+'</div>', col:'var(--mint)'},
+      {l:'Haley — Salary', v:mFmtTRY(haleySalTRY)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtCur(mCosts.extraStaff[4]||0,mCosts.extraStaffCur[4]||'USD')+'</div>', col:'var(--mint)'},
       {l:'Lissa — Salary',  v:mFmtTRY(lissaSalTRY)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtCur(mCosts.extraStaff[5]||0,mCosts.extraStaffCur[5]||'USD')+'</div>', col:'var(--mint)'},
       {l:'Nihal — Salary',  v:mFmtTRY(mToTRY(mCosts.extraStaff[6]||0,mCosts.extraStaffCur[6]||'TRY'))+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtCur(mCosts.extraStaff[6]||0,mCosts.extraStaffCur[6]||'TRY')+'</div>', col:'var(--mint)'},
     ];
@@ -19708,9 +19745,9 @@ function renderMonthly(){
     var taxTotal = c.vatDue + c.taxDue;
     var netBase  = c.above - taxTotal;
     html += mkGroup('📊 Genel Bakış',
-      mkCard(_('m_breakeven_pt'), mFmtTRY(c.breakeven)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:4px;">Staff + Lojman + Kira + Fatura + Malzeme + Komisyonlar</div>', 'var(--red)', false) +
+      mkCard(_('m_breakeven_pt'), mFmtTRY(c.breakeven)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:4px;">Staff + Lojman + Kira + Fatura + Malzeme + KDV + Komisyonlar</div>', 'var(--red)', false) +
       mkCard(_('m_above_breakeven'), mFmtTRY(c.above), 'var(--green)', false) +
-      mkCard('KDV & Vergi (15%)', '− '+mFmtTRY(taxTotal)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:3px;">KDV 5%: − '+mFmtTRY(c.vatDue)+'</div><div style="font-size:0.68rem;color:var(--muted);">Vergi 10%: − '+mFmtTRY(c.taxDue)+'</div><div style="font-size:0.68rem;color:var(--muted);">15% of '+mFmtTRY(total)+'</div>', 'var(--gold)', false) +
+      mkCard('Vergi (%10)', '− '+mFmtTRY(taxTotal)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:3px;">Vergi 10%: − '+mFmtTRY(c.taxDue)+'</div><div style="font-size:0.68rem;color:var(--muted);">KDV: giderlerde — ₺'+RD_KDV_FIXED.toLocaleString('tr-TR')+' sabit</div><div style="font-size:0.68rem;color:var(--muted);">10% of '+mFmtTRY(total)+'</div>', 'var(--gold)', false) +
       mkCard('Bakiye (Vergiler Sonrası)', mFmtTRY(netBase)+'<div style="font-size:0.68rem;color:var(--wa);margin-top:4px;">↓ Helen 25% + Salon 75%</div>', 'var(--blue)', true) +
       mkCard('Helen %25 Prim', '− '+mFmtTRY(c.comm)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:3px;">25% × '+mFmtTRY(netBase)+'</div>', 'var(--purple)', false) +
       mkCard('Salon Net Kâr (75%)', mFmtTRY(c.finalProfit)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:3px;">75% × '+mFmtTRY(netBase)+'</div>', c.finalProfit>=0?'var(--green)':'var(--red)', true)
@@ -19752,13 +19789,20 @@ function renderMonthly(){
         'var(--red)', false);
     };
 
-    // ── HANNAH ──
-    html += mkGroup('🩵 Hannah',
-      mkCard('Hannah — '+_('m_salary'), mFmtTRY(hannahSalTRY)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtCur(mCosts.extraStaff[4]||0,mCosts.extraStaffCur[4]||'USD')+'</div>', 'var(--mint)', false) +
-      (techComms['Hannah']>0 ? mkCard('Hannah — '+_('m_tech_commission')+' (12%)', mFmtTRY(techComms['Hannah'])+mCommNote('Hannah','12%'), 'var(--purple)', true) : '') +
-      mNoCommCard('Hannah') +
-      ((techComms['Hannah']>0 || (techDeds['Hannah']||0)>0) ? mkCard('Hannah — TOPLAM', mFmtTRY(hannahTotal)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtTRY(hannahSalTRY)+' maaş + '+mFmtTRY(techComms['Hannah']||0)+' komisyon'+((techDeds['Hannah']||0)>0?' − '+mFmtTRY(techDeds['Hannah'])+' kesinti':'')+'</div>', 'var(--coral)', true) : '')
+    // ── HALEY ── slot 4, Hannah'nin yerine. Maasli: $1.000, komisyon yok.
+    html += mkGroup('🩵 Haley',
+      mkCard('Haley — '+_('m_salary'), mFmtTRY(haleySalTRY)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtCur(mCosts.extraStaff[4]||0,mCosts.extraStaffCur[4]||'USD')+'</div>', 'var(--mint)', false) +
+      mNoCommCard('Haley')
     );
+
+    // ── HANNAH ── ayrildi 22 Ekim 2026. Maas satiri yok; bu kutu yalnizca o
+    // ayda hala komisyonu ya da kesintisi varsa, yani gecmis aylarda cikar.
+    if(techComms['Hannah']>0 || (techDeds['Hannah']||0)>0){
+      html += mkGroup('🤍 Hannah (ayrıldı)',
+        mkCard('Hannah — '+_('m_tech_commission')+' (12%)', mFmtTRY(techComms['Hannah']||0)+mCommNote('Hannah','12%'), 'var(--purple)', true) +
+        mkCard('Hannah — TOPLAM', mFmtTRY(hannahTotal)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">'+mFmtTRY(techComms['Hannah']||0)+' komisyon'+((techDeds['Hannah']||0)>0?' − '+mFmtTRY(techDeds['Hannah'])+' kesinti':'')+' · maaş yok</div>', 'var(--coral)', true)
+      );
+    }
 
     // ── LISSA ──
     html += mkGroup('🌸 Lissa',
