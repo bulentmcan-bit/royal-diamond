@@ -6216,6 +6216,66 @@ function dbLoad(){
   }catch(e){ return null; }
 }
 
+/* ═══ WHEN A SAVE FAILS, SAY SO ═══════════════════════════════════════════
+   19 Aralık 2026. dbSave used to end `catch(e){ console.warn('Save failed') }`
+   and nothing else: the booking was not written, the screen carried on as
+   normal, and nobody at the desk had any way of knowing. On 19 Aralık the
+   browser's store was measured at 4,38 MB of the roughly 5 MB Chrome allows —
+   writing a second copy of the database was REFUSED outright with
+   QuotaExceededError. That is how close this is.
+   A failed save now puts a red bar across the top of the screen that does not
+   go away by itself, because the work has to be re-entered and somebody has to
+   know that. _rdSaveOk() takes it down again on the next save that works. */
+var _rdSaveBanner = null;
+function _rdSaveFailed(e){
+  try{
+    var msg = String((e && e.name) || e || '');
+    var quota = /quota/i.test(msg) || /exceed/i.test(String(e&&e.message||''));
+    if(!_rdSaveBanner){
+      _rdSaveBanner = document.createElement('div');
+      _rdSaveBanner.id = 'rd-save-failed';
+      _rdSaveBanner.style.cssText =
+        'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c0392b;color:#fff;'+
+        'font-family:inherit;font-weight:800;font-size:0.95rem;padding:14px 18px;text-align:center;'+
+        'box-shadow:0 2px 14px rgba(0,0,0,.35);line-height:1.5;';
+      document.body.appendChild(_rdSaveBanner);
+    }
+    _rdSaveBanner.innerHTML = '⚠ KAYIT YAPILAMADI — bu işlem KAYDEDİLMEDİ.' +
+      (quota ? '<br><span style="font-weight:600;font-size:0.85rem;">Tarayıcının hafızası doldu. Bülent\'i arayın; işlemi tekrar girmeden önce bu çözülmeli.</span>'
+             : '<br><span style="font-weight:600;font-size:0.85rem;">Hata: '+msg+' — Bülent\'i arayın.</span>');
+    _rdSaveBanner.style.display = 'block';
+    try{ toast('⚠','KAYIT YAPILAMADI','Bu işlem kaydedilmedi — ekranın üstündeki kırmızı uyarıyı okuyun.','r'); }catch(e2){}
+  }catch(e2){ }
+}
+function _rdSaveOk(){
+  try{ if(_rdSaveBanner) _rdSaveBanner.style.display='none'; }catch(e){}
+}
+/* How full the browser's store is, 0–1. Read on the way in, so the desk is
+   warned BEFORE the day it stops writing rather than on it. */
+function rdStorageUse(){
+  try{
+    var total=0;
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i); var v=localStorage.getItem(k);
+      total += k.length + (v?v.length:0);
+    }
+    return { bytes: total, mb: +(total/1048576).toFixed(2), pct: Math.round(total/(5*1048576)*100) };
+  }catch(e){ return null; }
+}
+function rdStorageCheck(){
+  try{
+    var u = rdStorageUse(); if(!u) return;
+    console.log('[storage] '+u.mb+' MB · ~'+u.pct+'% of the 5 MB a browser allows');
+    if(u.pct >= 80){
+      toast('🗄','Tarayıcı hafızası dolmak üzere',
+        u.mb+' MB kullanılıyor (yaklaşık %'+u.pct+'). Dolduğunda kayıtlar sessizce kaybolur — Bülent\'e haber verin.',
+        u.pct>=90?'r':'');
+    }
+  }catch(e){}
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(rdStorageCheck,4000); });
+else setTimeout(rdStorageCheck,4000);
+
 function dbSave(){
   try{
     // Every local path that changes a booking ends here — the watch diffs the
@@ -6239,8 +6299,34 @@ function dbSave(){
     const data = {clients, appointments, payments, waSentToday, deferredPayments, ccOverrides, priceOverrides, payMethods, apptTomb, clientTomb, dpTomb};
     localStorage.setItem(DB_KEY, JSON.stringify(data));
     syncPush('rdns_main_v1', data);
-  }catch(e){ console.warn('Save failed:', e); }
+    _rdSaveOk();
+  }catch(e){ console.warn('Save failed:', e); _rdSaveFailed(e); }
 }
+
+/* ═══ ONE SAVE, NOT TWO ═══════════════════════════════════════════════════
+   Pressing 😊 Memnun at checkout wrote the whole 2,1 MB database to disk
+   TWICE: once when the checkout finished, and again a second or so later when
+   the review request came back from the worker and recorded that it had been
+   sent. Each write walks all 4.374 appointments five times, turns the lot into
+   text and writes it in one synchronous block — nothing can happen on screen
+   while it runs. Two of those, back to back, is the pause reception feels
+   between Memnun and the next step.
+   saveSoon() coalesces: the second ask inside the window rides on the first.
+   Only the review-now callback uses it, so nothing else changes its timing. */
+var _rdSaveSoonTimer = null;
+function saveSoon(ms){
+  try{
+    if(_rdSaveSoonTimer) clearTimeout(_rdSaveSoonTimer);
+    _rdSaveSoonTimer = setTimeout(function(){
+      _rdSaveSoonTimer = null;
+      try{ saveAll(); }catch(e){ console.warn('saveSoon:', e); }
+    }, ms || 4000);
+  }catch(e){ try{ saveAll(); }catch(e2){} }
+}
+/* A page being closed must not take a pending save with it. */
+try{ window.addEventListener('beforeunload', function(){
+  if(_rdSaveSoonTimer){ clearTimeout(_rdSaveSoonTimer); _rdSaveSoonTimer=null; try{ saveAll(); }catch(e){} }
+}); }catch(e){}
 
 function saveAll(){
   // Recalculate tiers then persist — only while the loyalty side is on; off,
@@ -11329,7 +11415,12 @@ function rdReviewNow(a){
           live.rvAsked=Date.now();
           if(c) c.reviewAskedTs=Date.now();
           try{ apptTouch(live); }catch(e){}
-          try{ saveAll(); }catch(e){}
+          // Was saveAll() — a second full 2,1 MB write landing a second after
+          // the checkout's own. Nothing here is urgent: rvAsked only stops the
+          // same customer being asked twice, and the 19:00 run checks the
+          // worker's own log as well. So it rides on the next save, or on this
+          // timer, whichever comes first.
+          try{ saveSoon(4000); }catch(e){ try{ saveAll(); }catch(e2){} }
           try{ renderReviewCard(); }catch(e){}
           toast('⭐','Yorum isteği gönderildi', ((c&&c.name)||'Müşteri')+' — değerlendirme mesajı gitti.','g');
         } else if(j && j.skipped){
