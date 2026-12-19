@@ -6074,9 +6074,20 @@ function isBdaySoon(b,days=7){if(!b)return false;const d=new Date(b);d.setFullYe
 // (Referans / Geri-Kazanım / Reaktivasyon / Özel Günler) are retired from the
 // screens, but every client's stored points and tier stays exactly where it is
 // in the records. To bring one back, flip its flag to true — one line, done.
-// (Doğum günü indirimleri ayrı bir konu ve zaten kapalı — bu bayraklar ona
-// dokunmaz.)
-var RD_UI = { loyalty:false, campaigns:false };
+// DOĞUM GÜNÜ İNDİRİMİ — 19 Aralık 2026, sahibinin sözüyle KAPALI
+// ("can we loose all birthday discounts until further notice").
+// Kapalıyken: diyardaki ve randevu listesindeki "%25 İNDİRİM" rozetleri
+// çıkmaz, kayıt sonrası çıkan "indirim uygulanacak" bildirimi sade bir
+// doğum günü bildirimine döner ve Müşteriler sayfasındaki 🎂 Doğum Günü
+// Kampanyası düğmesi gizlenir — o düğme müşteriye %25 vaat eden bir
+// WhatsApp mesajı gönderiyor, yani açık kalırsa indirim fiilen sürer.
+// DOKUNMADIĞI şeyler: müşterinin doğum tarihi kaydı, randevudaki
+// a.birthday işareti ve panodaki "Birthday Today!" kutusu. Yani kimin
+// doğum günü olduğunu hâlâ görürsünüz; yalnızca para indirimi ortadan
+// kalkar. Geri açmak için tek satır: bdayDiscount:true.
+// Not: indirim zaten fiyattan OTOMATİK düşülmüyordu — resepsiyon elle
+// uyguluyordu. Bu bayrak, uygulanmasını isteyen her işareti kaldırır.
+var RD_UI = { loyalty:false, campaigns:false, bdayDiscount:false };
 function uiOn(k){ try{ return !RD_UI || RD_UI[k]!==false; }catch(e){ return true; } }
 // The chrome that is plain HTML — form fields, tabs, the campaign tool bar —
 // is switched off here once, so no render function has to remember it.
@@ -6084,6 +6095,15 @@ function applyUiFlags(){
   try{
     var hideFg=function(id){ var el=document.getElementById(id); var fg=el&&el.closest? el.closest('.fg'):null; if(fg) fg.style.display='none'; };
     if(!uiOn('loyalty')){ hideFg('c-tier'); hideFg('c-points'); }
+    if(!uiOn('bdayDiscount')){
+      // The 🎂 Doğum Günü Kampanyası button sends a WhatsApp promising %25.
+      // While the discount is off it must not be reachable, or the offer
+      // keeps going out whatever the badges say.
+      var bdayBtn=document.querySelector('button[onclick="bdayCampToggle()"]');
+      if(bdayBtn) bdayBtn.style.display='none';
+      var bdayPanel=document.getElementById('bday-camp-panel');
+      if(bdayPanel) bdayPanel.style.display='none';
+    }
     if(!uiOn('campaigns')){
       var tools=document.getElementById('wa-camp-tools'); if(tools) tools.style.display='none';
       ['winback','react','occasion','referral'].forEach(function(t){
@@ -6923,7 +6943,9 @@ function renderDashGrid(){
       html += '<div style="background:'+(isDone?doneBg:isPast?'rgba(255,255,255,0.04)':'rgba(37,211,102,0.13)')+';border:1.5px solid #1f1f1f;border-left:4px solid '+col+';border-radius:6px;padding:6px 7px;margin-bottom:8px;'+(isDone?'opacity:0.85;':'')+'">';
       const isBday = (a.birthday || (typeof isBirthdayAppt==='function' && isBirthdayAppt(a.clientId, a.datetime)));
       html += '<div style="font-weight:700;font-size:0.75rem;color:'+(isBday?'#c94040':'#1a1a1a')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:1px;">'+(isBday?'🎂 ':'')+atime+' '+cname+((typeof rdWaAnsMark==='function')?rdWaAnsMark(a,true):'')+((typeof rdWaPhoneMark==='function')?rdWaPhoneMark(a.clientId):'')+((typeof rdOnlineMark==='function')?rdOnlineMark(a,true):'')+'</div>';
-      if(isBday) html += '<div style="font-size:0.58rem;font-weight:800;color:#fff;background:#c94040;border-radius:5px;padding:1px 5px;display:inline-block;margin-bottom:3px;">DOĞUM GÜNÜ · %25 İNDİRİM</div>';
+      if(isBday) html += uiOn('bdayDiscount')
+        ? '<div style="font-size:0.58rem;font-weight:800;color:#fff;background:#c94040;border-radius:5px;padding:1px 5px;display:inline-block;margin-bottom:3px;">DOĞUM GÜNÜ · %25 İNDİRİM</div>'
+        : '<div style="font-size:0.58rem;font-weight:800;color:#fff;background:#9aa0a6;border-radius:5px;padding:1px 5px;display:inline-block;margin-bottom:3px;">DOĞUM GÜNÜ</div>';
       html += '<div style="font-size:0.63rem;color:#6b8c70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px;">'+a.service+'</div>';
       // What SHE said, on her own row. See rdWrApptStrip: a cancellation is red
       // and says GELMİYOR, anything else is a quiet gold line with her words.
@@ -9076,12 +9098,17 @@ function bdayCampTargets(){
 }
 function bdayCampSkip(cid){ bdayCampMark(cid); renderBdayCamp(); }
 function bdayCampToggle(){
+  if(!uiOn('bdayDiscount')){
+    toast("🎂","Doğum günü indirimi kapalı","Kampanya mesajı %25 indirim vaat ediyor; indirim yeniden açılana kadar gönderilemez.","r");
+    return;
+  }
   const p=document.getElementById('bday-camp-panel');
   if(!p) return;
   if(p.style.display==='none'){ p.style.display='block'; renderBdayCamp(); }
   else p.style.display='none';
 }
 function bdayCampSend(cid){
+  if(!uiOn('bdayDiscount')) return;
   const c=(clients||[]).find(x=>String(x.id)===String(cid));
   if(!c) return;
   const phone=(typeof normalizeWaPhone==='function')?normalizeWaPhone(String(c.phone)):String(c.phone).replace(/\D/g,'');
@@ -10954,7 +10981,7 @@ function renderAppts(){
     return `<tr>
       <td><div style="display:flex;align-items:center;gap:7px">
         <div class="avatar" style="background:${avC(c?.name)};width:26px;height:26px;font-size:0.68rem">${avI(c?.name)}</div>
-        <strong>${c?.name}</strong>${typeof rdOnlineMark==='function'?rdOnlineMark(a):''}${typeof rdWaAnsMark==='function'?rdWaAnsMark(a):''}${typeof rdWaPhoneMark==='function'?rdWaPhoneMark(a.clientId):''}${(a.birthday||isBirthdayAppt(a.clientId,a.datetime))?' <span style="background:#c94040;color:#fff;font-size:0.6rem;font-weight:800;padding:2px 7px;border-radius:8px;">🎂 DOĞUM GÜNÜ · %25</span>':''}</div></td>
+        <strong>${c?.name}</strong>${typeof rdOnlineMark==='function'?rdOnlineMark(a):''}${typeof rdWaAnsMark==='function'?rdWaAnsMark(a):''}${typeof rdWaPhoneMark==='function'?rdWaPhoneMark(a.clientId):''}${(a.birthday||isBirthdayAppt(a.clientId,a.datetime))?(uiOn('bdayDiscount')?' <span style="background:#c94040;color:#fff;font-size:0.6rem;font-weight:800;padding:2px 7px;border-radius:8px;">🎂 DOĞUM GÜNÜ · %25</span>':' <span style="background:#9aa0a6;color:#fff;font-size:0.6rem;font-weight:800;padding:2px 7px;border-radius:8px;">🎂 DOĞUM GÜNÜ</span>'):''}</div></td>
       <td>${a.service}</td>
       <td style="font-size:0.81rem">${fDT(a.datetime)}</td>
       <td style="color:var(--muted)">${a.duration}m</td>
@@ -11092,7 +11119,9 @@ function saveAppt(){
   try{ if(window._rbResolving&&typeof rbMarkBooked==='function'){ rbMarkBooked(window._rbResolving, a.id); window._rbResolving=null; } }catch(e){}
   closeModal("mAppt");
   if(a.birthday){
-    toast("🎂","DOĞUM GÜNÜ RANDEVUSU!",`${cName(cid)} — doğum gününde geliyor! %25 indirim uygulanacak 🎉`,"g");
+    toast("🎂","DOĞUM GÜNÜ RANDEVUSU!", uiOn('bdayDiscount')
+      ? `${cName(cid)} — doğum gününde geliyor! %25 indirim uygulanacak 🎉`
+      : `${cName(cid)} — doğum gününde geliyor 🎉 (indirim şu an uygulanmıyor)`, "g");
   } else {
     toast("📅","Appointment Booked!",`${cName(cid)} — ${svc}`,"g");
   }
@@ -13407,7 +13436,7 @@ const T = {
     m_status_bad:"⚠ Başabaşa ulaşmak için {0} daha gerekiyor",
     m_breakeven_pt:"Başabaş Noktası", m_above_breakeven:"Başabaş Üstü Ciro",
     m_helen_bonus:"Helen — %25 Prim", m_helen_total:"Helen — Toplam Kazanç",
-    m_helen_salary:"Helen — Maaş (Sabit)", m_helen_flat:"Helen — Lojman",
+    m_salary:"Maaş", m_helen_salary:"Helen — Maaş (Sabit)", m_helen_flat:"Helen — Lojman",
     m_other_staff_total:"Diğer Personel Toplamı",
     m_total_fixed:"Toplam Sabit Gider", m_vat:"KDV (Vergi Dairesi'ne)",
     m_tax:"Vergi Karşılığı", m_net_profit_after:"Vergiler Sonrası Net Kâr",
@@ -13476,7 +13505,7 @@ const T = {
     m_status_bad:"⚠ {0} more needed to reach breakeven",
     m_breakeven_pt:"Breakeven Point", m_above_breakeven:"Revenue Above Breakeven",
     m_helen_bonus:"Helen — 25% Bonus", m_helen_total:"Helen — Total Earnings",
-    m_helen_salary:"Helen — Salary (Fixed)", m_helen_flat:"Helen — Accommodation",
+    m_salary:"Salary", m_helen_salary:"Helen — Salary (Fixed)", m_helen_flat:"Helen — Accommodation",
     m_other_staff_total:"Other Staff Total",
     m_total_fixed:"Total Fixed Costs", m_vat:"VAT (Tax Office)",
     m_tax:"Tax Provision", m_net_profit_after:"Net Profit After Tax",
@@ -13545,7 +13574,7 @@ const T = {
     m_status_bad:"⚠ Cần thêm {0} để đạt hòa vốn",
     m_breakeven_pt:"Điểm Hòa Vốn", m_above_breakeven:"Doanh Thu Trên Hòa Vốn",
     m_helen_bonus:"Helen — Thưởng 25%", m_helen_total:"Helen — Tổng Thu Nhập",
-    m_helen_salary:"Helen — Lương (Cố Định)", m_helen_flat:"Helen — Nhà Ở",
+    m_salary:"Lương", m_helen_salary:"Helen — Lương (Cố Định)", m_helen_flat:"Helen — Nhà Ở",
     m_other_staff_total:"Tổng Nhân Viên Khác",
     m_total_fixed:"Tổng Chi Phí Cố Định", m_vat:"VAT (Cơ Quan Thuế)",
     m_tax:"Dự Phòng Thuế", m_net_profit_after:"Lợi Nhuận Ròng Sau Thuế",
@@ -13614,7 +13643,7 @@ const T = {
     m_status_bad:"⚠ Χρειάζονται {0} ακόμα για νεκρό σημείο",
     m_breakeven_pt:"Νεκρό Σημείο", m_above_breakeven:"Έσοδα Πάνω από Νεκρό Σημείο",
     m_helen_bonus:"Ελεν — Μπόνους 25%", m_helen_total:"Ελεν — Συνολικές Αποδοχές",
-    m_helen_salary:"Ελεν — Μισθός (Σταθερός)", m_helen_flat:"Ελεν — Κατοικία",
+    m_salary:"Μισθός", m_helen_salary:"Ελεν — Μισθός (Σταθερός)", m_helen_flat:"Ελεν — Κατοικία",
     m_other_staff_total:"Σύνολο Άλλου Προσωπικού",
     m_total_fixed:"Συνολικά Σταθερά Έξοδα", m_vat:"ΦΠΑ (Εφορία)",
     m_tax:"Πρόβλεψη Φόρου", m_net_profit_after:"Καθαρό Κέρδος Μετά Φόρους",
@@ -19748,7 +19777,18 @@ function renderMonthly(){
     html += mkGroup('📊 Genel Bakış',
       mkCard(_('m_breakeven_pt'), mFmtTRY(c.breakeven)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:4px;">Staff + Lojman + Kira + Fatura + Malzeme + KDV + Komisyonlar</div>', 'var(--red)', false) +
       mkCard(_('m_above_breakeven'), mFmtTRY(c.above), 'var(--green)', false) +
-      mkCard('Vergi (%10)', '− '+mFmtTRY(taxTotal)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:3px;">Vergi 10%: − '+mFmtTRY(c.taxDue)+'</div><div style="font-size:0.68rem;color:var(--muted);">KDV: giderlerde — ₺'+RD_KDV_FIXED.toLocaleString('tr-TR')+' sabit</div><div style="font-size:0.68rem;color:var(--muted);">10% of '+mFmtTRY(total)+'</div>', 'var(--gold)', false) +
+      /* The VERGİ card was here and came out on 1 Aralık 2026 at the owner's
+         word ("lets also get rid of vergiler ... I was referring to vergi
+         towards the top"). ONLY THE CARD WENT. The 10% is still taken off:
+         c.taxDue is unchanged, netBase below is still revenue after it, and
+         Helen's 25% is still worked out on that same after-tax figure. So the
+         money on this page has not moved by a lira -- the deduction simply is
+         not shown as its own box any more. The next card along still says
+         BAKİYE (VERGİLER SONRASI), which is the honest label for it, and the
+         full line-by-line tax figures are still in the Helen Bonus Hesabı
+         breakdown further down the page. To bring the box back, restore this
+         mkCard call; to actually stop charging the tax, that is mGetCalc's
+         taxDue, not this. */
       mkCard('Bakiye (Vergiler Sonrası)', mFmtTRY(netBase)+'<div style="font-size:0.68rem;color:var(--wa);margin-top:4px;">↓ Helen 25% + Salon 75%</div>', 'var(--blue)', true) +
       mkCard('Helen %25 Prim', '− '+mFmtTRY(c.comm)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:3px;">25% × '+mFmtTRY(netBase)+'</div>', 'var(--purple)', false) +
       mkCard('Salon Net Kâr (75%)', mFmtTRY(c.finalProfit)+'<div style="font-size:0.68rem;color:var(--muted);margin-top:3px;">75% × '+mFmtTRY(netBase)+'</div>', c.finalProfit>=0?'var(--green)':'var(--red)', true)
