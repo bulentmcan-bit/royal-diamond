@@ -271,8 +271,19 @@ var CROWN = {
      as closed — when the two disagree, the salon stays shut. Stale past
      dates are as harmless here as in closedDates. */
   closedWeekdays: [0],
-  closedDates: ['2026-09-04'],   // 4 Eylül Cuma — head technician away
-  openDates: ['2026-09-06'],     // 6 Eylül Pazar — open as a one-off
+  /* 1 Ocak 2027 — yılbaşı, salon KAPALI. 25 Aralık 2026, sahibinin sözüyle:
+     bayram döneminde her gün açığız, yalnız 1 Ocak kapalı. */
+  closedDates: ['2026-09-04', '2027-01-01'],
+  /* 27 Aralık 2026 Pazar — TEK SEFERLİK AÇIK. Yalnız o Pazar: diğer bütün
+     Pazarlar closedWeekdays yüzünden kapalı kalır, çünkü openDates sadece o
+     günün haftalık kuralını kaldırır, başka hiçbir şeyi değiştirmez.
+     DİKKAT — bu dosya worker'a da paketleniyor: boşluk doldurucunun Pazar'ı
+     açık görmesi için git push'tan sonra `npx wrangler deploy` şart. Yalnız
+     push edilirse site Pazar'ı açık gösterir ama otomatik doldurucu hâlâ
+     kapalı sanar ve kimseye saat teklif etmez.
+     Worker'ın saati Pazartesi–Cumartesi çalışır, yani Pazar'ın boşluklarını
+     satan gün CUMARTESİ'dir; Pazar günü içinde otomatik bir tur yoktur. */
+  openDates: ['2026-09-06', '2026-12-27'],  // 6 Eylül · 27 Aralık — tek seferlik
 
   /* When the salon OPENS, HH:MM. Today this drives one rule: the 2-hour
      WhatsApp reminder goes only to appointments whose one-hour phone-call
